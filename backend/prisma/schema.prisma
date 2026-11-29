@@ -1,0 +1,25 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Priority {
+  low
+  medium
+  high
+}
+
+model Task {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String   @db.VarChar(140)
+  subject     String   @db.VarChar(80)
+  description String   @default("") @db.VarChar(2000)
+  deadline    DateTime @db.Date
+  priority    Priority @default(medium)
+  completed   Boolean  @default(false)
+}

@@ -6,15 +6,21 @@ import {
   CheckCircledIcon, ChevronDownIcon, ClockIcon, Cross2Icon, FileTextIcon,
   ListBulletIcon, Pencil1Icon, PlusIcon, ReaderIcon, TrashIcon,
 } from "@radix-ui/react-icons";
-import { dateKey, daysUntil, deadlineLabel, demoTasks, formatDate, isValidDate, priorities, readTasks, STORAGE_KEY, type Priority, type Task } from "./tasks";
+import { deleteTask, listTasks, saveTask, setTaskCompleted } from "./task-api";
+import { dateKey, daysUntil, deadlineLabel, formatDate, isValidDate, priorities, type Priority, type Task, type TaskInput } from "./tasks";
 
 type Filter = "all" | "active" | "completed";
-type State = { tasks: Task[]; ready: boolean; error: string; today: string };
-type Action = { type: "load"; tasks: Task[]; error: string } | { type: "update"; tasks: Task[]; error: string } | { type: "date" };
+type State = { tasks: Task[]; status: "loading" | "ready" | "error"; today: string };
+type Action = { type: "loaded"; tasks: Task[] } | { type: "failed" | "retry" | "date" } | { type: "update"; apply: (tasks: Task[]) => Task[] };
 
 function reducer(state: State, action: Action): State {
-  if (action.type === "date") return { ...state, today: dateKey() };
-  return { ...state, tasks: action.tasks, error: action.error, ready: true, today: dateKey() };
+  switch (action.type) {
+    case "date": return { ...state, today: dateKey() };
+    case "retry": return { ...state, status: "loading" };
+    case "failed": return { ...state, status: "error" };
+    case "loaded": return { tasks: action.tasks, status: "ready", today: dateKey() };
+    case "update": return { ...state, tasks: action.apply(state.tasks) };
+  }
 }
 
 function Modal({ title, subtitle, children, onClose }: { title: string; subtitle?: string; children: ReactNode; onClose: () => void }) {
@@ -48,10 +54,11 @@ function Modal({ title, subtitle, children, onClose }: { title: string; subtitle
   );
 }
 
-function TaskForm({ task, onSave, onClose }: { task: Task | null; onSave: (task: Task) => void; onClose: () => void }) {
+function TaskForm({ task, onSave, onClose, busy, requestError }: { task: Task | null; onSave: (task: TaskInput) => void; onClose: () => void; busy: boolean; requestError: string }) {
   const [error, setError] = useState("");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const data = new FormData(event.currentTarget);
     const title = String(data.get("title") ?? "").trim();
     const subject = String(data.get("subject") ?? "").trim();
@@ -60,46 +67,53 @@ function TaskForm({ task, onSave, onClose }: { task: Task | null; onSave: (task:
       setError("Укажите название, дисциплину и корректную дату дедлайна.");
       return;
     }
-    onSave({ id: task?.id ?? crypto.randomUUID(), title, subject, deadline, description: String(data.get("description") ?? "").trim(), priority: data.get("priority") as Priority, completed: task?.completed ?? false });
+    setError("");
+    onSave({ title, subject, deadline, description: String(data.get("description") ?? "").trim(), priority: data.get("priority") as Priority });
   }
 
   return (
     <Modal title={task ? "Изменить задание" : "Новое задание"} subtitle="Запишите важное сейчас — и ничего не забудется." onClose={onClose}>
-      <form className="mt-6 grid gap-5" onSubmit={submit}>
-        <label className="form-field">Название задания <input name="title" placeholder="Например, лабораторная №4" defaultValue={task?.title} required maxLength={140} autoFocus /></label>
-        <label className="form-field">Дисциплина <input name="subject" placeholder="Например, программирование" defaultValue={task?.subject} required maxLength={80} /></label>
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <label className="form-field">Дата дедлайна <input name="deadline" type="date" defaultValue={task?.deadline ?? dateKey()} required min="0001-01-01" max="9999-12-31" /></label>
-          <label className="form-field">Приоритет <select name="priority" defaultValue={task?.priority ?? "medium"}>{Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        </div>
-        <label className="form-field">Описание <span className="-mt-1 text-xs font-normal text-muted">Необязательно — детали, ссылки или заметки</span><textarea name="description" placeholder="Что нужно сделать?" rows={3} defaultValue={task?.description} maxLength={2000} /></label>
-        {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
-        <div className="flex justify-end gap-3 border-t border-line pt-5"><button type="button" className="secondary-button" onClick={onClose}>Отмена</button><button className="primary-button" type="submit">{task ? "Сохранить изменения" : "Добавить задание"}</button></div>
+      <form className="mt-6 grid gap-5" onSubmit={submit} aria-busy={busy}>
+        <fieldset disabled={busy} className="grid min-w-0 gap-5">
+          <label className="form-field">Название задания <input name="title" placeholder="Например, лабораторная №4" defaultValue={task?.title} required maxLength={140} autoFocus /></label>
+          <label className="form-field">Дисциплина <input name="subject" placeholder="Например, программирование" defaultValue={task?.subject} required maxLength={80} /></label>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <label className="form-field">Дата дедлайна <input name="deadline" type="date" defaultValue={task?.deadline ?? dateKey()} required min="0001-01-01" max="9999-12-31" /></label>
+            <label className="form-field">Приоритет <select name="priority" defaultValue={task?.priority ?? "medium"}>{Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          </div>
+          <label className="form-field">Описание <span className="-mt-1 text-xs font-normal text-muted">Необязательно — детали, ссылки или заметки</span><textarea name="description" placeholder="Что нужно сделать?" rows={3} defaultValue={task?.description} maxLength={2000} /></label>
+        </fieldset>
+        {(error || requestError) && <p className="text-sm text-red-700" role="alert">{error || requestError}</p>}
+        <div className="flex justify-end gap-3 border-t border-line pt-5"><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Отмена</button><button className="primary-button" type="submit" disabled={busy}>{busy ? "Сохраняем…" : task ? "Сохранить изменения" : "Добавить задание"}</button></div>
       </form>
     </Modal>
   );
 }
 
 export default function Home() {
-  const [state, dispatch] = useReducer(reducer, { tasks: [], ready: false, error: "", today: "" });
+  const [state, dispatch] = useReducer(reducer, { tasks: [], status: "loading", today: "" });
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState("asc");
   const [form, setForm] = useState<{ task: Task | null } | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
   const [notice, setNotice] = useState("");
-  const { tasks, ready, today } = state;
+  const [requestError, setRequestError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const writing = useRef(false);
+  const { tasks, status, today } = state;
+  const ready = status === "ready";
 
   useEffect(() => {
-    let initial: Task[] = [];
-    let error = "";
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      initial = saved === null ? demoTasks() : readTasks(saved);
-      if (saved === null) localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-    } catch {
-      error = "Не удалось прочитать или сохранить задания в браузере. Проверьте доступ к хранилищу. Повреждённые данные не перезаписаны.";
-    }
-    dispatch({ type: "load", tasks: initial, error });
+    if (status !== "loading") return;
+    const controller = new AbortController();
+    listTasks(controller.signal).then(
+      (tasks) => { if (!controller.signal.aborted) dispatch({ type: "loaded", tasks }); },
+      () => { if (!controller.signal.aborted) dispatch({ type: "failed" }); },
+    );
+    return () => controller.abort();
+  }, [status]);
+
+  useEffect(() => {
     const refreshDate = () => dispatch({ type: "date" });
     const timer = window.setInterval(refreshDate, 60000);
     window.addEventListener("focus", refreshDate);
@@ -112,16 +126,56 @@ export default function Home() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  function updateTasks(next: Task[], message: string) {
-    let error = "";
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); }
-    catch { error = "Изменения видны на странице, но не сохранены. Хранилище браузера недоступно или заполнено; не закрывайте страницу."; }
-    dispatch({ type: "update", tasks: next, error });
-    setNotice(error ? "" : message);
+  async function mutate(operation: () => Promise<void>, message: string) {
+    if (writing.current) return;
+    writing.current = true;
+    setBusy(true);
+    setNotice("");
+    setRequestError("");
+    try {
+      await operation();
+      setNotice(message);
+    } catch (error) {
+      setRequestError(error instanceof Error && !(error instanceof TypeError) ? error.message : "Не удалось связаться с сервером. Попробуйте ещё раз.");
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
+  }
+
+  function openForm(task: Task | null) {
+    setRequestError("");
+    setForm({ task });
+  }
+
+  function closeDialog() {
+    if (writing.current) return;
+    setRequestError("");
+    setForm(null);
+    setDeleting(null);
   }
 
   function toggleTask(task: Task) {
-    updateTasks(tasks.map((item) => item.id === task.id ? { ...item, completed: !item.completed } : item), task.completed ? "Задание снова активно" : "Задание выполнено. Отличная работа!");
+    void mutate(async () => {
+      const updated = await setTaskCompleted(task.id, !task.completed);
+      dispatch({ type: "update", apply: (items) => items.map((item) => item.id === task.id ? updated : item) });
+    }, task.completed ? "Задание снова активно" : "Задание выполнено. Отличная работа!");
+  }
+
+  function submitTask(input: TaskInput, original: Task | null) {
+    void mutate(async () => {
+      const saved = await saveTask(input, original?.id);
+      dispatch({ type: "update", apply: (items) => original ? items.map((item) => item.id === saved.id ? saved : item) : [...items, saved] });
+      setForm(null);
+    }, original ? "Изменения сохранены" : "Задание добавлено");
+  }
+
+  function removeTask(task: Task) {
+    void mutate(async () => {
+      await deleteTask(task.id);
+      dispatch({ type: "update", apply: (items) => items.filter((item) => item.id !== task.id) });
+      setDeleting(null);
+    }, "Задание удалено");
   }
 
   const active = tasks.filter((task) => !task.completed);
@@ -159,11 +213,12 @@ export default function Home() {
           <div className="stat-card border-accent/20 bg-accent-soft"><div className="flex items-center justify-between"><span className="text-sm font-medium text-accent">Ближайшие дедлайны</span><span className="stat-icon bg-white/75"><ClockIcon /></span></div><div className="mt-3 flex items-baseline gap-3"><strong className="text-[34px] font-semibold leading-none tracking-tight">{ready ? thisWeek.length : "—"}</strong><span className="text-xs text-muted">в ближайшие 7 дней</span></div><p className="mt-4 text-xs text-muted">{thisWeek.length ? "Самое важное — не откладывать" : "Можно планировать без спешки"}</p></div>
         </section>
 
-        {state.error && <p role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-800">{state.error}</p>}
+        {status === "error" && <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"><p role="alert">Не удалось загрузить задания. Проверьте, что сервер и база данных запущены.</p><button type="button" className="secondary-button" onClick={() => dispatch({ type: "retry" })}>Повторить загрузку</button></div>}
+        {requestError && !form && !deleting && <p role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-800">{requestError}</p>}
 
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_292px]">
           <section aria-labelledby="tasks-heading" className="min-w-0">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-2.5"><h2 id="tasks-heading" className="text-xl font-semibold tracking-tight">Мои задания</h2><span className="rounded-md bg-white px-2 py-0.5 text-xs text-muted ring-1 ring-line">{ready ? tasks.length : "—"}</span></div><button className="primary-button" disabled={!ready} onClick={() => setForm({ task: null })}><PlusIcon className="size-4" />Добавить задание</button></div>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div className="flex items-center gap-2.5"><h2 id="tasks-heading" className="text-xl font-semibold tracking-tight">Мои задания</h2><span className="rounded-md bg-white px-2 py-0.5 text-xs text-muted ring-1 ring-line">{ready ? tasks.length : "—"}</span></div><button className="primary-button" disabled={!ready} onClick={() => openForm(null)}><PlusIcon className="size-4" />Добавить задание</button></div>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex rounded-lg border border-line bg-white p-1" aria-label="Фильтры заданий">{filters.map((item) => <button key={item.value} aria-pressed={filter === item.value} onClick={() => setFilter(item.value)} className={`filter-button ${filter === item.value ? "filter-selected" : ""}`}>{item.label}<span className="hidden text-[10px] opacity-75 xl:inline">{ready ? item.count : "—"}</span></button>)}</div>
               <label className="flex items-center gap-1.5 text-xs text-muted">{sort === "asc" ? <ArrowDownIcon /> : <ArrowUpIcon />}<span className="sr-only">Сортировка по дедлайну</span><select aria-label="Сортировка по дедлайну" className="sort-select" value={sort} onChange={(event) => setSort(event.target.value)}><option value="asc">Сначала ближайшие</option><option value="desc">Сначала дальние</option></select><ChevronDownIcon className="pointer-events-none -ml-5" /></label>
@@ -179,11 +234,11 @@ export default function Home() {
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                     <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${task.completed ? "text-muted" : daysUntil(task.deadline, today) <= 1 ? "text-red-700" : "text-muted"}`}>{task.completed ? <CheckCircledIcon className="size-3.5" /> : <ClockIcon className="size-3.5" />}{task.completed ? "Выполнено" : deadlineLabel(task.deadline, today)}</span>
-                    <div className="flex items-center gap-1"><button onClick={() => toggleTask(task)} className={`task-action ${task.completed ? "text-muted" : "text-accent"}`}><CheckIcon />{task.completed ? "Вернуть" : "Выполнить"}</button><button className="task-action text-muted" onClick={() => setForm({ task })}><Pencil1Icon />Изменить</button><button className="icon-button delete-button" aria-label={`Удалить: ${task.title}`} title="Удалить задание" onClick={() => setDeleting(task)}><TrashIcon /></button></div>
+                    <div className="flex items-center gap-1"><button disabled={busy} onClick={() => toggleTask(task)} className={`task-action ${task.completed ? "text-muted" : "text-accent"}`}><CheckIcon />{task.completed ? "Вернуть" : "Выполнить"}</button><button className="task-action text-muted" disabled={busy} onClick={() => openForm(task)}><Pencil1Icon />Изменить</button><button className="icon-button delete-button" aria-label={`Удалить: ${task.title}`} title="Удалить задание" disabled={busy} onClick={() => { setRequestError(""); setDeleting(task); }}><TrashIcon /></button></div>
                   </div>
                 </article>
               ))}
-              {ready && visible.length === 0 && <div className="rounded-xl border border-dashed border-line bg-white px-5 py-14 text-center"><span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-accent-soft text-accent"><FileTextIcon className="size-6" /></span><h3 className="font-semibold">{filter === "completed" ? "Пока нет выполненных заданий" : filter === "active" && tasks.length ? "Все задания выполнены!" : "Здесь будет твой учебный план"}</h3><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">{filter === "completed" ? "Отметьте готовую работу — она появится здесь." : "Добавьте новое задание, чтобы держать дедлайны под контролем."}</p>{filter !== "completed" && <button className="secondary-button mx-auto mt-5" onClick={() => setForm({ task: null })}><PlusIcon />Добавить задание</button>}</div>}
+              {ready && visible.length === 0 && <div className="rounded-xl border border-dashed border-line bg-white px-5 py-14 text-center"><span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl bg-accent-soft text-accent"><FileTextIcon className="size-6" /></span><h3 className="font-semibold">{filter === "completed" ? "Пока нет выполненных заданий" : filter === "active" && tasks.length ? "Все задания выполнены!" : "Здесь будет твой учебный план"}</h3><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted">{filter === "completed" ? "Отметьте готовую работу — она появится здесь." : "Добавьте новое задание, чтобы держать дедлайны под контролем."}</p>{filter !== "completed" && <button className="secondary-button mx-auto mt-5" onClick={() => openForm(null)}><PlusIcon />Добавить задание</button>}</div>}
             </div>
             {ready && visible.length > 0 && <p className="mt-4 text-center text-[11px] text-muted">Показано {visible.length} из {tasks.length} заданий</p>}
           </section>
@@ -195,15 +250,15 @@ export default function Home() {
               {upcoming.length > 3 && <button className="mt-5 flex w-full items-center justify-between border-t border-line pt-4 text-xs font-medium text-accent" onClick={() => { setFilter("active"); setSort("asc"); document.getElementById("tasks-heading")?.scrollIntoView({ block: "start" }); }}>Все активные задания<ArrowRightIcon /></button>}
             </section>
             <section className="rounded-xl border border-accent/15 bg-accent-soft p-5"><span className="mb-3 flex size-8 items-center justify-center rounded-lg bg-white text-accent"><ReaderIcon className="size-4" /></span><h2 className="text-sm font-semibold">Большие цели — маленькими шагами</h2><p className="mt-2 text-xs leading-6 text-muted">Начните с одного задания. Отметьте его выполненным. Повторите. Вы справитесь.</p><div className="mt-4 h-px bg-accent/10" /><p className="mt-3 text-[10px] font-medium text-accent">Ваш темп. Ваш план.</p></section>
-            <p className="px-2 text-center text-[10px] leading-5 text-muted">Данные хранятся только в этом браузере.<br />Без регистрации и лишних сложностей.</p>
+            <p className="px-2 text-center text-[10px] leading-5 text-muted">Задания сохраняются на сервере.<br />Демонстрационная версия без регистрации.</p>
           </aside>
         </div>
       </main>
       <footer className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-5 text-[10px] text-muted sm:px-8"><span className="font-semibold">СтудПлан <span className="ml-2 font-normal">Сделано студентами для студентов</span></span><span>Учебный проект · Всё начинается с плана</span></footer>
       <div role="status" aria-live="polite" className={`save-notice ${notice ? "visible" : ""}`}>{notice && <><CheckCircledIcon className="size-4 shrink-0" />{notice}</>}</div>
 
-      {form && <TaskForm task={form.task} onClose={() => setForm(null)} onSave={(task) => { updateTasks(form.task ? tasks.map((item) => item.id === task.id ? task : item) : [...tasks, task], form.task ? "Изменения сохранены" : "Задание добавлено"); setForm(null); }} />}
-      {deleting && <Modal title="Удалить задание?" onClose={() => setDeleting(null)}><p className="mt-4 break-words text-sm leading-6 text-muted">«{deleting.title}» будет удалено. Это действие нельзя отменить.</p><div className="mt-6 flex justify-end gap-3"><button className="secondary-button" autoFocus onClick={() => setDeleting(null)}>Отмена</button><button className="danger-button" onClick={() => { updateTasks(tasks.filter((task) => task.id !== deleting.id), "Задание удалено"); setDeleting(null); }}>Удалить задание</button></div></Modal>}
+      {form && <TaskForm task={form.task} busy={busy} requestError={requestError} onClose={closeDialog} onSave={(input) => submitTask(input, form.task)} />}
+      {deleting && <Modal title="Удалить задание?" onClose={closeDialog}><p className="mt-4 break-words text-sm leading-6 text-muted">«{deleting.title}» будет удалено. Это действие нельзя отменить.</p>{requestError && <p className="mt-3 text-sm text-red-700" role="alert">{requestError}</p>}<div className="mt-6 flex justify-end gap-3"><button className="secondary-button" autoFocus disabled={busy} onClick={closeDialog}>Отмена</button><button className="danger-button" disabled={busy} onClick={() => removeTask(deleting)}>{busy ? "Удаляем…" : "Удалить задание"}</button></div></Modal>}
     </div>
   );
 }
