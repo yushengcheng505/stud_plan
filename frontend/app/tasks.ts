@@ -8,9 +8,10 @@ export type Task = {
   deadline: string;
   priority: Priority;
   completed: boolean;
+  groups?: { id: string; name: string; completed: number; total: number }[];
 };
 
-export type TaskInput = Omit<Task, "id" | "completed">;
+export type TaskInput = Omit<Task, "id" | "completed" | "groups"> & { groupIds?: string[] };
 export const priorities: Record<Priority, string> = {
   low: "Низкий",
   medium: "Средний",

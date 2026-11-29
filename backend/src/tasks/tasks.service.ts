@@ -1,48 +1,127 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { SessionUser } from '../auth/auth.service';
 import { Prisma, type Task } from '../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
 import { CreateTaskDto, UpdateTaskDto } from './tasks.dto';
 
-function serializeTask(task: Task) {
-  return { ...task, deadline: task.deadline.toISOString().slice(0, 10) };
+const teacherInclude = {
+  assignments: {
+    orderBy: [{ group: { name: 'asc' } }, { groupId: 'asc' }],
+    select: { groupId: true, group: { select: { name: true, _count: { select: { students: true } } } } },
+  },
+  completions: { select: { student: { select: { groupId: true } } } },
+} satisfies Prisma.TaskInclude;
+
+type TeacherTask = Prisma.TaskGetPayload<{ include: typeof teacherInclude }>;
+
+function serializeTask({ id, title, subject, description, deadline, priority }: Task, completed = false) {
+  return { id, title, subject, description, deadline: deadline.toISOString().slice(0, 10), priority, completed };
+}
+
+function serializeTeacherTask(task: TeacherTask) {
+  const completedByGroup = new Map<string, number>();
+  for (const { student: { groupId } } of task.completions) {
+    if (groupId) completedByGroup.set(groupId, (completedByGroup.get(groupId) ?? 0) + 1);
+  }
+  return {
+    ...serializeTask(task),
+    groups: task.assignments.map(({ groupId, group }) => ({
+      id: groupId,
+      name: group.name,
+      completed: completedByGroup.get(groupId) ?? 0,
+      total: group._count.students,
+    })),
+  };
+}
+
+function visibleToStudent(studentId: string): Prisma.TaskWhereInput {
+  return { assignments: { some: { group: { students: { some: { id: studentId } } } } } };
 }
 
 function toDatabaseDate(date: string) {
   return new Date(`${date}T00:00:00.000Z`);
 }
 
+function requireRole(user: SessionUser, role: SessionUser['role']) {
+  if (user.role !== role) throw new ForbiddenException();
+}
+
 @Injectable()
 export class TasksService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list() {
-    const tasks = await this.prisma.task.findMany({ orderBy: [{ deadline: 'asc' }, { id: 'asc' }] });
-    return tasks.map(serializeTask);
+  async list(user: SessionUser) {
+    const orderBy = [{ deadline: 'asc' }, { id: 'asc' }] satisfies Prisma.TaskOrderByWithRelationInput[];
+    if (user.role === 'TEACHER') {
+      const tasks = await this.prisma.task.findMany({ where: { teacherId: user.id }, include: teacherInclude, orderBy });
+      return tasks.map(serializeTeacherTask);
+    }
+    const tasks = await this.prisma.task.findMany({
+      where: visibleToStudent(user.id),
+      orderBy,
+      include: { completions: { where: { studentId: user.id }, select: { taskId: true } } },
+    });
+    return tasks.map((task) => serializeTask(task, task.completions.length > 0));
   }
 
-  async create({ deadline, ...fields }: CreateTaskDto) {
-    return serializeTask(await this.prisma.task.create({ data: { ...fields, deadline: toDatabaseDate(deadline) } }));
+  async create(user: SessionUser, { deadline, groupIds, ...fields }: CreateTaskDto) {
+    requireRole(user, 'TEACHER');
+    await this.requireOwnGroups(user.id, groupIds);
+    return serializeTeacherTask(await this.prisma.task.create({
+      data: { ...fields, teacherId: user.id, deadline: toDatabaseDate(deadline), assignments: { createMany: { data: groupIds.map((groupId) => ({ groupId })) } } },
+      include: teacherInclude,
+    }));
   }
 
-  async update(id: string, { deadline, ...fields }: UpdateTaskDto) {
+  async update(user: SessionUser, id: string, { deadline, groupIds, ...fields }: UpdateTaskDto) {
+    requireRole(user, 'TEACHER');
     try {
-      const data = deadline === undefined ? fields : { ...fields, deadline: toDatabaseDate(deadline) };
-      return serializeTask(await this.prisma.task.update({ where: { id }, data }));
+      if (groupIds) await this.requireOwnGroups(user.id, groupIds);
+      return serializeTeacherTask(await this.prisma.task.update({
+        where: { id, teacherId: user.id },
+        data: {
+          ...fields,
+          ...(deadline === undefined ? {} : { deadline: toDatabaseDate(deadline) }),
+          ...(groupIds ? { assignments: { createMany: { data: groupIds.map((groupId) => ({ groupId })), skipDuplicates: true } } } : {}),
+        },
+        include: teacherInclude,
+      }));
     } catch (error) {
       this.rethrowTaskError(error);
     }
   }
 
-  async remove(id: string) {
+  async remove(user: SessionUser, id: string) {
+    requireRole(user, 'TEACHER');
     try {
-      await this.prisma.task.delete({ where: { id } });
+      await this.prisma.task.delete({ where: { id, teacherId: user.id } });
     } catch (error) {
       this.rethrowTaskError(error);
     }
+  }
+
+  async setCompletion(user: SessionUser, taskId: string, completed: boolean) {
+    requireRole(user, 'STUDENT');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const task = await tx.task.findFirstOrThrow({ where: { id: taskId, ...visibleToStudent(user.id) } });
+        const key = { taskId, studentId: user.id };
+        if (completed) await tx.taskCompletion.createMany({ data: key, skipDuplicates: true });
+        else await tx.taskCompletion.deleteMany({ where: key });
+        return serializeTask(task, completed);
+      });
+    } catch (error) {
+      this.rethrowTaskError(error);
+    }
+  }
+
+  private async requireOwnGroups(teacherId: string, ids: string[]) {
+    const count = await this.prisma.studyGroup.count({ where: { id: { in: ids }, teacherId } });
+    if (count !== ids.length) throw new NotFoundException('Одна из групп не найдена');
   }
 
   private rethrowTaskError(error: unknown): never {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2025', 'P2003'].includes(error.code)) {
       throw new NotFoundException('Задание не найдено');
     }
     throw error;

@@ -14,12 +14,69 @@ enum Priority {
   high
 }
 
+enum Role {
+  STUDENT
+  TEACHER
+}
+
+model User {
+  id           String           @id @default(uuid()) @db.Uuid
+  login        String           @unique @db.VarChar(32)
+  passwordHash String?
+  role         Role             @default(STUDENT)
+  tasks        Task[]
+  completions  TaskCompletion[]
+  groups       StudyGroup[]    @relation("GroupTeacher")
+  groupId      String?         @db.Uuid
+  group        StudyGroup?     @relation("GroupStudents", fields: [groupId], references: [id])
+
+  @@index([groupId])
+}
+
+model StudyGroup {
+  id         String @id @default(uuid()) @db.Uuid
+  name       String @db.VarChar(80)
+  inviteCode String @unique @db.VarChar(12)
+  teacherId  String @db.Uuid
+  teacher    User   @relation("GroupTeacher", fields: [teacherId], references: [id])
+  students   User[] @relation("GroupStudents")
+  assignments TaskGroup[]
+
+  @@index([teacherId])
+}
+
 model Task {
-  id          String   @id @default(uuid()) @db.Uuid
-  title       String   @db.VarChar(140)
-  subject     String   @db.VarChar(80)
-  description String   @default("") @db.VarChar(2000)
-  deadline    DateTime @db.Date
-  priority    Priority @default(medium)
-  completed   Boolean  @default(false)
+  id              String           @id @default(uuid()) @db.Uuid
+  title           String           @db.VarChar(140)
+  subject         String           @db.VarChar(80)
+  description     String           @default("") @db.VarChar(2000)
+  deadline        DateTime         @db.Date
+  priority        Priority         @default(medium)
+  legacyCompleted Boolean          @default(false) @map("completed")
+  teacherId       String           @db.Uuid
+  teacher         User             @relation(fields: [teacherId], references: [id])
+  assignments     TaskGroup[]
+  completions     TaskCompletion[]
+
+  @@index([teacherId])
+}
+
+model TaskGroup {
+  taskId  String     @db.Uuid
+  groupId String     @db.Uuid
+  task    Task       @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  group   StudyGroup @relation(fields: [groupId], references: [id], onDelete: Restrict)
+
+  @@id([taskId, groupId])
+  @@index([groupId])
+}
+
+model TaskCompletion {
+  taskId    String @db.Uuid
+  studentId String @db.Uuid
+  task      Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  student   User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, studentId])
+  @@index([studentId])
 }

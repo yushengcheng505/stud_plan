@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "СтудПлан — учебные задачи под контролем",
-  description: "Простой студенческий планировщик: учебные задания, дедлайны и прогресс в одном месте. Без регистрации.",
+  description: "Учебный планировщик для студентов и преподавателей: задания, дедлайны и личные отметки о выполнении.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

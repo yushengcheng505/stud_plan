@@ -1,6 +1,6 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsDateString, IsEnum, IsNotEmpty, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
+import { ArrayNotEmpty, ArrayUnique, IsArray, IsBoolean, IsDateString, IsEnum, IsNotEmpty, IsString, IsUUID, Matches, MaxLength, ValidateIf } from 'class-validator';
 import { Priority } from '../generated/prisma/enums';
 
 export class CreateTaskDto {
@@ -29,10 +29,18 @@ export class CreateTaskDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsEnum(Priority)
   priority?: Priority;
+
+  @Transform(({ value }) => Array.isArray(value) ? value.map((id) => typeof id === 'string' ? id.toLowerCase() : id) : value)
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  groupIds!: string[];
 }
 
-export class UpdateTaskDto extends PartialType(CreateTaskDto, { skipNullProperties: false }) {
-  @ValidateIf((_, value) => value !== undefined)
+export class UpdateTaskDto extends PartialType(CreateTaskDto, { skipNullProperties: false }) {}
+
+export class TaskCompletionDto {
   @IsBoolean()
-  completed?: boolean;
+  completed!: boolean;
 }
