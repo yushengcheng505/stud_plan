@@ -1,3 +1,5 @@
+import { ApiError } from "./api-error";
+
 export type SessionUser = { id: string; login: string; role: "STUDENT" | "TEACHER" };
 
 type Credentials = { login: string; password: string };
@@ -7,7 +9,7 @@ export class SessionExpiredError extends Error {}
 export async function currentUser(signal: AbortSignal): Promise<SessionUser | null> {
   const response = await fetch("/api/auth/me", { cache: "no-store", signal });
   if (response.status === 401) return null;
-  if (!response.ok) throw new Error("Не удалось проверить вход.");
+  if (!response.ok) throw new ApiError("sessionFailed");
   return response.json();
 }
 
@@ -17,14 +19,14 @@ export async function authenticate(mode: "login" | "register", credentials: Cred
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(credentials),
   });
-  if (response.status === 401) throw new Error("Неверный логин или пароль.");
-  if (response.status === 409) throw new Error("Этот логин уже занят.");
-  if (response.status === 400) throw new Error("Проверьте логин и пароль.");
-  if (!response.ok) throw new Error("Сервер недоступен. Попробуйте ещё раз.");
+  if (response.status === 401) throw new ApiError("wrongCredentials");
+  if (response.status === 409) throw new ApiError("usernameTaken");
+  if (response.status === 400) throw new ApiError("invalidCredentials");
+  if (!response.ok) throw new ApiError("serviceUnavailable");
   return response.json();
 }
 
 export async function logout() {
   const response = await fetch("/api/auth/logout", { method: "POST" });
-  if (!response.ok) throw new Error("Не удалось выйти. Попробуйте ещё раз.");
+  if (!response.ok) throw new ApiError("logoutFailed");
 }

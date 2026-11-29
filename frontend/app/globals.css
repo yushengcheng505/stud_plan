@@ -1,25 +1,52 @@
 @import "tailwindcss";
 
 :root {
-  /* Chinese Black #0E141C · Police Blue #314B6E · Rackley #607EA2 · Weldon Blue #8197AC · Silver Pink #BDB3A3 */
-  --background: #f3f0ea;
-  --foreground: #0e141c;
-  --accent: #314b6e;
-  --accent-soft: #e2e8ef;
-  --muted: #607ea2;
-  --line: #ded5ca;
-  --soft: #e9e4dc;
-  --input-border: #9fadb9;
+  color-scheme: light dark;
+  --background: light-dark(#f3f0ea, #101720);
+  --surface: light-dark(#fff, #19232f);
+  --surface-completed: light-dark(#fbfaf8, #202c39);
+  --foreground: light-dark(#0e141c, #edf2f8);
+  --accent: light-dark(#314b6e, #a8ccf8);
+  --accent-hover: light-dark(#253a57, #c2ddff);
+  --on-accent: light-dark(#fff, #13243a);
+  --accent-soft: light-dark(#e2e8ef, #25374c);
+  --muted: light-dark(#4d6279, #a9b9cc);
+  --line: light-dark(#ded5ca, #39485a);
+  --soft: light-dark(#e9e4dc, #303e50);
+  --input-border: light-dark(#7a8897, #687c93);
+  --danger: light-dark(#8f3030, #ffb6b0);
+  --danger-surface: light-dark(#fcf0ed, #3b272d);
+  --danger-line: light-dark(#e8b7b2, #764b52);
+  --danger-button: light-dark(#8f3030, #ffb6b0);
+  --danger-hover: light-dark(#722626, #ffc9c4);
+  --on-danger: light-dark(#fff, #3b2022);
+  --priority-high-bg: light-dark(#f9eae5, #432f32);
+  --priority-high-text: light-dark(#8a4a3d, #fbc0b1);
+  --priority-medium-bg: light-dark(#f3ead8, #423829);
+  --priority-medium-text: light-dark(#735421, #f4d59b);
+  --priority-low-bg: light-dark(#e6ebf1, #273b53);
+  --priority-low-text: light-dark(#3d5673, #bad8fc);
+  --small-shadow: light-dark(#0e141c0a, #0003);
+  --floating-shadow: light-dark(#0e141c26, #0008);
+  --scrim: light-dark(#0e141c66, #0009);
 }
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-soft: var(--soft);
+  --color-danger: var(--danger);
+  --color-danger-surface: var(--danger-surface);
+  --color-danger-line: var(--danger-line);
   --font-sans: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
 }
@@ -36,26 +63,29 @@ button, input, textarea, select { touch-action: manipulation; }
 button { transition: background-color 140ms ease, color 140ms ease, transform 140ms ease; }
 button:active:not(:disabled) { transform: scale(0.98); }
 button:disabled { cursor: wait; opacity: 0.6; }
-:focus-visible { outline: 3px solid #314b6e80; outline-offset: 3px; }
-::selection { background: #c9d4e0; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+::selection { color: var(--on-accent); background: var(--accent); }
+select option { color: var(--foreground); background: var(--surface); }
 
 @layer components {
   .primary-button {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-medium text-white;
-    box-shadow: 0 2px 3px #0e141c0a;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-xs font-medium text-on-accent;
+    box-shadow: 0 2px 3px var(--small-shadow);
   }
-  .primary-button:hover { background: #253a57; }
+  .primary-button:hover { background: var(--accent-hover); }
   .secondary-button {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 text-xs font-medium;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 py-2.5 text-xs font-medium;
   }
   .secondary-button:hover { background: var(--background); }
   .danger-button {
-    @apply inline-flex min-h-10 items-center justify-center rounded-lg bg-red-800 px-4 py-2.5 text-xs font-medium text-white;
+    @apply inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-2.5 text-xs font-medium;
+    background: var(--danger-button);
+    color: var(--on-danger);
   }
-  .danger-button:hover { background: #7f1d1d; }
+  .danger-button:hover { background: var(--danger-hover); }
   .stat-card {
-    @apply rounded-xl border border-line bg-white p-5;
-    box-shadow: 0 2px 4px #0e141c04;
+    @apply rounded-xl border border-line bg-surface p-5;
+    box-shadow: 0 2px 4px var(--small-shadow);
   }
   .stat-icon { @apply flex size-8 items-center justify-center rounded-lg bg-accent-soft text-accent; }
   .stat-icon svg { width: 17px; height: 17px; }
@@ -63,31 +93,35 @@ button:disabled { cursor: wait; opacity: 0.6; }
   .filter-button:hover { background: var(--background); }
   .filter-selected, .filter-selected:hover { color: var(--accent); background: var(--accent-soft); }
   .sort-select { @apply min-h-8 max-w-full appearance-none bg-transparent py-1 pr-5 pl-1 text-[11px]; }
-  .task-card { @apply rounded-xl border border-line bg-white p-5; }
-  .task-completed { background: #fbfaf8; }
+  .task-card { @apply rounded-xl border border-line bg-surface p-5; }
+  .task-completed { background: var(--surface-completed); }
   .task-title { overflow-wrap: anywhere; }
-  .task-checkbox { @apply flex size-[18px] items-center justify-center rounded-[5px] border bg-white; border-color: var(--input-border); }
+  .task-checkbox { @apply flex size-[18px] items-center justify-center rounded-[5px] border bg-surface; border-color: var(--input-border); }
   .task-checkbox:hover { border-color: var(--accent); background: var(--accent-soft); }
-  .task-checkbox.checked { background: var(--accent); border-color: var(--accent); color: white; }
+  .task-checkbox.checked { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .priority { @apply inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-[9px] font-medium; }
-  .priority-high { background: #f9eae5; color: #8a4a3d; }
-  .priority-medium { background: #f3ead8; color: #7a5f28; }
-  .priority-low { background: #e6ebf1; color: #3d5673; }
+  .priority-high { background: var(--priority-high-bg); color: var(--priority-high-text); }
+  .priority-medium { background: var(--priority-medium-bg); color: var(--priority-medium-text); }
+  .priority-low { background: var(--priority-low-bg); color: var(--priority-low-text); }
   .task-action { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-[10px] font-medium; }
   .task-action:hover { background: var(--accent-soft); }
   .task-action svg { width: 13px; height: 13px; }
   .icon-button { @apply inline-flex size-8 items-center justify-center rounded-md text-muted; }
   .icon-button:hover { background: var(--soft); }
   .icon-button svg { width: 15px; height: 15px; }
-  .delete-button:hover { background: #f9eae5; color: #8a4a3d; }
+  .delete-button:hover { background: var(--danger-surface); color: var(--danger); }
   .form-field { @apply grid min-w-0 gap-2 text-xs font-medium; }
+  .preference-select {
+    @apply min-h-11 rounded-lg border bg-surface py-1 pr-2 pl-2.5 text-sm font-medium text-foreground;
+    border-color: var(--input-border);
+  }
   .form-field input, .form-field select, .form-field textarea {
-    @apply w-full min-w-0 rounded-lg border bg-white px-3 py-2.5 text-sm font-normal;
+    @apply w-full min-w-0 rounded-lg border bg-surface px-3 py-2.5 text-sm font-normal;
     border-color: var(--input-border);
   }
   .form-field input, .form-field select { min-height: 42px; }
   .form-field textarea { resize: vertical; }
-  .form-field input::placeholder, .form-field textarea::placeholder { color: #8197ac; }
+  .form-field input::placeholder, .form-field textarea::placeholder { color: var(--muted); }
 }
 
 .task-dialog {
@@ -100,11 +134,11 @@ button:disabled { cursor: wait; opacity: 0.6; }
   border-radius: 16px;
   padding: 28px;
   color: var(--foreground);
-  background: white;
-  box-shadow: 0 24px 90px #0e141c26;
+  background: var(--surface);
+  box-shadow: 0 24px 90px var(--floating-shadow);
 }
 
-.task-dialog::backdrop { background: #0e141c66; }
+.task-dialog::backdrop { background: var(--scrim); }
 .save-notice {
   position: fixed;
   bottom: 24px;
@@ -118,10 +152,10 @@ button:disabled { cursor: wait; opacity: 0.6; }
   padding: 12px 18px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: white;
+  background: var(--surface);
   color: var(--foreground);
   font-size: 12px;
-  box-shadow: 0 4px 24px #0e141c14;
+  box-shadow: 0 4px 24px var(--small-shadow);
   opacity: 0;
   transform: translate(-50%, 8px);
   pointer-events: none;
