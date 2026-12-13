@@ -1,0 +1,22 @@
+:root {
+  --ink: #17233d;
+  --muted: #667085;
+  --muted-2: #8b96a8;
+  --line: #dce3ec;
+  --line-strong: #c4cfdd;
+  --paper: #f7f9fc;
+  --white: #ffffff;
+  --blue: #3559d6;
+  --blue-dark: #263e9e;
+  --blue-soft: #eaf0ff;
+  --violet: #6e55d9;
+  --violet-soft: #f0edff;
+  --green: #2f8b68;
+  --green-soft: #eaf7f1;
+  --orange: #bc6f34;
+  --orange-soft: #fff2e7;
+  --red: #b55261;
+  --red-soft: #fff0f2;
+  --shadow: 0 16px 44px rgba(23, 35, 61, .08);
+  --radius: 18px;
+}

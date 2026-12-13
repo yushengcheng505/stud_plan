@@ -1,7 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { SessionUser } from '../auth/auth.service';
 import { Prisma, type Task } from '../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
+import { groupsTaughtBy } from '../groups/group-access';
 import { CreateTaskDto, UpdateTaskDto } from './tasks.dto';
 
 const teacherInclude = {
@@ -14,8 +15,8 @@ const teacherInclude = {
 
 type TeacherTask = Prisma.TaskGetPayload<{ include: typeof teacherInclude }>;
 
-function serializeTask({ id, title, subject, description, deadline, priority }: Task, completed = false) {
-  return { id, title, subject, description, deadline: deadline.toISOString().slice(0, 10), priority, completed };
+function serializeTask({ id, title, subject, description, deadline, priority, disciplineId }: Task, completed = false) {
+  return { id, title, subject, description, deadline: deadline.toISOString().slice(0, 10), priority, completed, disciplineId };
 }
 
 function serializeTeacherTask(task: TeacherTask) {
@@ -64,23 +65,28 @@ export class TasksService {
     return tasks.map((task) => serializeTask(task, task.completions.length > 0));
   }
 
-  async create(user: SessionUser, { deadline, groupIds, ...fields }: CreateTaskDto) {
+  async create(user: SessionUser, { deadline, groupIds, disciplineId, subject, ...fields }: CreateTaskDto) {
     requireRole(user, 'TEACHER');
     await this.requireOwnGroups(user.id, groupIds);
+    const subjectFields = await this.taskSubject(user.id, disciplineId, subject, groupIds);
     return serializeTeacherTask(await this.prisma.task.create({
-      data: { ...fields, teacherId: user.id, deadline: toDatabaseDate(deadline), assignments: { createMany: { data: groupIds.map((groupId) => ({ groupId })) } } },
+      data: { ...fields, ...subjectFields, teacherId: user.id, deadline: toDatabaseDate(deadline), assignments: { createMany: { data: groupIds.map((groupId) => ({ groupId })) } } },
       include: teacherInclude,
     }));
   }
 
-  async update(user: SessionUser, id: string, { deadline, groupIds, ...fields }: UpdateTaskDto) {
+  async update(user: SessionUser, id: string, { deadline, groupIds, disciplineId, subject, ...fields }: UpdateTaskDto) {
     requireRole(user, 'TEACHER');
     try {
       if (groupIds) await this.requireOwnGroups(user.id, groupIds);
+      const current = await this.prisma.task.findUniqueOrThrow({ where: { id, teacherId: user.id }, select: { subject: true, disciplineId: true, assignments: { select: { groupId: true } } } });
+      const allGroups = [...new Set([...current.assignments.map(({ groupId }) => groupId), ...(groupIds ?? [])])];
+      const subjectFields = await this.taskSubject(user.id, disciplineId, subject ?? current.subject, allGroups);
       return serializeTeacherTask(await this.prisma.task.update({
         where: { id, teacherId: user.id },
         data: {
           ...fields,
+          ...subjectFields,
           ...(deadline === undefined ? {} : { deadline: toDatabaseDate(deadline) }),
           ...(groupIds ? { assignments: { createMany: { data: groupIds.map((groupId) => ({ groupId })), skipDuplicates: true } } } : {}),
         },
@@ -89,6 +95,19 @@ export class TasksService {
     } catch (error) {
       this.rethrowTaskError(error);
     }
+  }
+
+  private async taskSubject(teacherId: string, disciplineId: string | undefined, subject: string | undefined, groupIds: string[]) {
+    if (!disciplineId && !subject) throw new BadRequestException();
+    const discipline = await this.prisma.discipline.findFirst({
+      where: { teacherId, ...(disciplineId ? { id: disciplineId } : { name: subject }) },
+      select: { id: true, name: true, groups: { select: { groupId: true } } },
+    });
+    if (discipline && groupIds.every((id) => discipline.groups.some(({ groupId }) => groupId === id))) {
+      return { subject: discipline.name, disciplineId: discipline.id };
+    }
+    if (disciplineId) throw new BadRequestException();
+    return { subject: subject!, disciplineId: null };
   }
 
   async remove(user: SessionUser, id: string) {
@@ -116,7 +135,7 @@ export class TasksService {
   }
 
   private async requireOwnGroups(teacherId: string, ids: string[]) {
-    const count = await this.prisma.studyGroup.count({ where: { id: { in: ids }, teacherId } });
+    const count = await this.prisma.studyGroup.count({ where: { id: { in: ids }, ...groupsTaughtBy(teacherId) } });
     if (count !== ids.length) throw new NotFoundException('Одна из групп не найдена');
   }
 

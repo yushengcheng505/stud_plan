@@ -7,6 +7,7 @@ import type { CredentialsDto } from './auth.dto';
 
 const deriveKey = promisify(scrypt);
 const teacherLogin = 'teacher';
+const secondTeacherLogin = 'teacher2';
 export const SESSION_TTL = 8 * 60 * 60;
 export type SessionUser = Pick<User, 'id' | 'login' | 'role'>;
 
@@ -41,10 +42,19 @@ export class AuthService implements OnApplicationBootstrap {
     if (!teacher.passwordHash || !(await matchesPassword(password, teacher.passwordHash))) {
       await this.prisma.user.update({ where: { id: teacher.id }, data: { passwordHash: await hashPassword(password) } });
     }
+    const secondPassword = process.env.DEMO_SECOND_TEACHER_PASSWORD;
+    if (!secondPassword) return;
+    if (secondPassword.length < 8 || secondPassword.length > 128) throw new Error('DEMO_SECOND_TEACHER_PASSWORD must be 8–128 characters');
+    const second = await this.prisma.user.findUnique({ where: { login: secondTeacherLogin } });
+    if (!second) {
+      await this.prisma.user.create({ data: { login: secondTeacherLogin, role: 'TEACHER', passwordHash: await hashPassword(secondPassword) } });
+    } else if (second.role === 'TEACHER' && (!second.passwordHash || !(await matchesPassword(secondPassword, second.passwordHash)))) {
+      await this.prisma.user.update({ where: { id: second.id }, data: { passwordHash: await hashPassword(secondPassword) } });
+    }
   }
 
   async register({ login, password }: CredentialsDto) {
-    if (login === teacherLogin) throw new ConflictException('Этот логин уже занят');
+    if (login === teacherLogin || login === secondTeacherLogin) throw new ConflictException('Этот логин уже занят');
     try {
       const user = await this.prisma.user.create({ data: { login, passwordHash: await hashPassword(password) } });
       return publicUser(user);

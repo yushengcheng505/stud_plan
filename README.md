@@ -4,7 +4,7 @@ StudPlan is a non-commercial coursework planner built by students. Instructors p
 
 - [`frontend/`](frontend/) — Next.js, React, TypeScript, and Tailwind CSS.
 - [`backend/`](backend/) — NestJS REST API, Prisma, and PostgreSQL. Next.js forwards `/api` requests to NestJS.
-- [`presentation/`](presentation/) — slides and speaker notes for the project presentation.
+- [`presentation/`](presentation/) — project defense materials: [slides](presentation/studplan.pdf), [speaker notes](presentation/studplan-text-vystupleniya.docx), and [screenshots from a verified local demo](presentation/studplan-realizatsiya.pdf).
 
 ## Run locally
 
@@ -20,7 +20,17 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000). Docker Compose runs only PostgreSQL (`127.0.0.1:5433`); the NestJS API runs on `127.0.0.1:3001` by default. PostgreSQL data persists in the `studplan-db` Compose volume. To use a different database, change `DATABASE_URL` in `backend/.env`. If you change the API address, set `BACKEND_URL` before starting the Next.js dev server or building the app.
 
-## Try both roles
+## Load the ready-made demo
+
+After `pnpm db:migrate`, run `pnpm db:seed:demo` to load **Демо-группа ИС-21** in your local database. It contains four students, three assignments, four materials, and a six-question test on the processor and memory. The test is due two days after it is first created. The command does not clear the database, replace existing passwords, or reset existing progress. If a demo student login already belongs to a different group, it stops without making changes.
+
+- **Архитектура вычислительных систем:** sign in as `teacher` using `DEMO_TEACHER_PASSWORD`.
+- **Программирование:** sign in as `teacher2` using `DEMO_SECOND_TEACHER_PASSWORD`. See `backend/.env.example` for both local demo passwords.
+- **Students:** `qwerty123`, `student1`, `student2`, `student3`. Newly created demo students use `studplan-student`; all four are already in the group. `student1` has a sample result of 5/6, and `qwerty123` can take the test from the dashboard. For a new registration, use the invite code printed by the command.
+
+The command is for local demos only. It refuses non-local PostgreSQL addresses and is disabled when `NODE_ENV=production`.
+
+## Try both roles without the demo data
 
 The app opens in Russian by default. On the sign-in screen, choose **English** from the language selector labeled **Язык** to follow the steps below.
 
@@ -29,6 +39,18 @@ The app opens in Russian by default. On the sign-in screen, choose **English** f
 3. **Check progress:** Sign back in as the instructor, or refresh the instructor dashboard if you kept it open. The assignment card shows how many students in each group marked it complete. These are completion counts, not grades; instructors do not see individual completion records.
 
 Instructors manage only their own assignments. An assignment is created once, even when published to several groups. Select **Edit** to add more groups without removing the ones already selected. The assignment form lets you search by group name without losing your selection. Cards show up to three groups by default; expand them to see the rest. Use **Filter by group** to narrow the list and see the selected group's progress first on each card.
+
+### Disciplines, materials, and quizzes
+
+1. Under **My disciplines**, an instructor creates a discipline and selects the groups that can access it. Open the discipline to add topic materials as text, a link, or both. In the assignment form, select this discipline to include the assignment on its page.
+2. To demonstrate two disciplines taught by different instructors in the same group, set `DEMO_SECOND_TEACHER_PASSWORD` (see `backend/.env.example`) and restart the API. On the dashboard, the group owner selects **Add instructor** and enters `teacher2`. Sign in with that username and its configured password to create another discipline for the shared group. Students do not need a second invite code.
+3. From a discipline, publish a quiz with a deadline and up to 10 single-answer questions. Students can open it from the discipline or the dashboard. Answers are saved on selection, unfinished questions are listed before submission, and a submitted attempt cannot be changed. The student sees their score; the instructor sees submitted scores by student. The deadline marks urgency but does not block a late submission in this prototype.
+
+Run `pnpm db:migrate` after updating an existing checkout. Existing assignments are linked to disciplines created from their subjects and assigned groups.
+
+### Assignment filters
+
+Both dashboards have a **Filter by subject** menu and arrows to switch between subjects. Subject options come from activities already visible to the signed-in user. Instructors can combine the subject and group filters; students can combine subject and completion status. These filters narrow the assignment list without changing the overall dashboard summary.
 
 ### Language and theme
 

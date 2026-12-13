@@ -71,7 +71,7 @@ export function usePreferences() {
   return context;
 }
 
-export function PreferenceControls({ className = "" }: { className?: string }) {
+export function PreferenceControls({ className = "", children }: { className?: string; children?: ReactNode }) {
   const { language, theme, t } = usePreferences();
 
   return (
@@ -91,6 +91,7 @@ export function PreferenceControls({ className = "" }: { className?: string }) {
           <option value="dark">{t("dark")}</option>
         </select>
       </label>
+      {children}
     </div>
   );
 }

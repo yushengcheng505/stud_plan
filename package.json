@@ -6,7 +6,8 @@
     "build": "pnpm -r run build",
     "start": "pnpm -r --parallel run start",
     "lint": "pnpm --filter @studplan/frontend run lint",
-    "db:migrate": "pnpm --filter @studplan/backend run db:migrate"
+    "db:migrate": "pnpm --filter @studplan/backend run db:migrate",
+    "db:seed:demo": "pnpm --filter @studplan/backend run db:seed:demo"
   },
   "packageManager": "pnpm@11.25.0"
 }

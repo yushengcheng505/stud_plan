@@ -1,7 +1,17 @@
 import { ApiError } from "./api-error";
 import { SessionExpiredError } from "./auth-api";
 
-export type Group = { id: string; name: string; inviteCode?: string; studentCount?: number };
+export type Group = { id: string; name: string; inviteCode?: string; studentCount?: number; owner?: boolean; teachers?: string[] };
+
+export async function shareGroup(id: string, login: string): Promise<Group> {
+  const response = await fetch(`/api/groups/${id}/teachers`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ login }) });
+  if (response.status === 401) throw new SessionExpiredError();
+  if (response.status === 403) throw new ApiError("forbidden");
+  if (response.status === 404) throw new ApiError("teacherNotFound");
+  if (response.status === 400) throw new ApiError("invalidGroup");
+  if (!response.ok) throw new ApiError("groupRequestFailed");
+  return response.json();
+}
 
 async function request(path: string, init?: RequestInit) {
   const response = await fetch(`/api/groups${path}`, { ...init, cache: "no-store" });

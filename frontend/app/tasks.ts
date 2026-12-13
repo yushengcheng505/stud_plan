@@ -12,10 +12,11 @@ export type Task = {
   deadline: string;
   priority: Priority;
   completed: boolean;
+  disciplineId?: string | null;
   groups?: { id: string; name: string; completed: number; total: number }[];
 };
 
-export type TaskInput = Omit<Task, "id" | "completed" | "groups"> & { groupIds?: string[] };
+export type TaskInput = Omit<Task, "id" | "completed" | "groups" | "disciplineId"> & { groupIds?: string[]; disciplineId?: string };
 
 export function dateKey(date = new Date()): string {
   return `${String(date.getFullYear()).padStart(4, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -33,6 +34,24 @@ export function daysUntil(deadline: string, today: string): number {
 
 const locale = { ru: "ru-RU", en: "en-GB" };
 const pluralRules = new Intl.PluralRules("ru-RU");
+
+function cleanSubject(value: string) {
+  return value.normalize("NFC").trim().replace(/\s+/g, " ");
+}
+
+export function subjectKey(value: string) {
+  return cleanSubject(value).toLocaleLowerCase("ru-RU");
+}
+
+export function listSubjects(tasks: Task[], language: Language) {
+  const subjects = new Map<string, string>();
+  for (const { subject } of tasks) {
+    const key = subjectKey(subject);
+    if (key && !subjects.has(key)) subjects.set(key, cleanSubject(subject));
+  }
+  const collator = new Intl.Collator(locale[language], { numeric: true });
+  return Array.from(subjects, ([value, label]) => ({ value, label })).sort((a, b) => collator.compare(a.label, b.label));
+}
 
 export function deadlineLabel(deadline: string, today: string, language: Language): string {
   const days = daysUntil(deadline, today);

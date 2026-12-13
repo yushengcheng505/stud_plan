@@ -10,11 +10,16 @@ export class CreateTaskDto {
   @MaxLength(140)
   title!: string;
 
+  @ValidateIf((dto, value) => dto.disciplineId === undefined || value !== undefined)
   @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
   @IsString()
   @IsNotEmpty()
   @MaxLength(80)
-  subject!: string;
+  subject?: string;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsUUID('4')
+  disciplineId?: string;
 
   @ValidateIf((_, value) => value !== undefined)
   @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)

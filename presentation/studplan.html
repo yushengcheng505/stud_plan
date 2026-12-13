@@ -4,30 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>СтудПлан — презентация учебного проекта</title>
+  <link rel="stylesheet" href="assets/design-tokens.css">
   <style>
-    :root {
-      --ink: #17233d;
-      --muted: #667085;
-      --muted-2: #8b96a8;
-      --line: #dce3ec;
-      --line-strong: #c4cfdd;
-      --paper: #f7f9fc;
-      --white: #ffffff;
-      --blue: #3559d6;
-      --blue-dark: #263e9e;
-      --blue-soft: #eaf0ff;
-      --violet: #6e55d9;
-      --violet-soft: #f0edff;
-      --green: #2f8b68;
-      --green-soft: #eaf7f1;
-      --orange: #bc6f34;
-      --orange-soft: #fff2e7;
-      --red: #b55261;
-      --red-soft: #fff0f2;
-      --shadow: 0 16px 44px rgba(23, 35, 61, .08);
-      --radius: 18px;
-    }
-
     * { box-sizing: border-box; }
     html, body { margin: 0; min-height: 100%; }
     body {
@@ -586,6 +564,20 @@
     .gantt-slide .gantt-label { padding: 5px 18px; gap: 3px; }
     .gantt-slide .gantt-dates { margin-top: 14px; }
     .gantt-slide .gantt-note { font-size: 22px; line-height: 1.25; margin-top: 10px; }
+    .defense-layout { flex: 1; min-height: 0; display: grid; grid-template-rows: 1fr auto; gap: 26px; }
+    .defense-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; align-items: stretch; }
+    .defense-card { display: flex; flex-direction: column; justify-content: center; padding: 42px; border-top: 4px solid var(--blue); }
+    .defense-label { color: var(--blue-dark); font-size: 21px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .defense-card h3 { margin-top: 12px; font-size: 38px; line-height: 1.16; }
+    .defense-card p, .defense-card ul { margin: 20px 0 0; color: var(--ink); font-size: 30px; line-height: 1.4; }
+    .defense-card ul { padding-left: 32px; }
+    .defense-card li + li { margin-top: 16px; }
+    .defense-note { margin: 0; padding: 22px 28px; font-size: 27px; }
+    .demo-steps { grid-template-rows: repeat(2, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+    .demo-steps .defense-card { padding: 24px 32px; }
+    .demo-steps .defense-card h3 { font-size: 32px; }
+    .demo-steps .defense-card p { margin-top: 10px; font-size: 27px; }
+    .project-link { color: var(--blue-dark); text-underline-offset: .2em; }
     @media (max-width: 680px) { .fullscreen-btn { display: none; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
     @media print {
@@ -628,11 +620,11 @@
           </svg>
         </div>
       </div>
-      <div class="footnote"><span>Некоммерческий учебный проект</span><span>01 / 11</span></div>
+      <div class="footnote"><span>Некоммерческий учебный проект</span><span>01 / 13</span></div>
     </section>
 
     <section class="slide" aria-label="Слайд 2. Команда проекта">
-      <div class="slide-head"><div><div class="kicker">Команда и роли</div><h2>Команда проекта</h2></div><div class="slide-no">02 / 11</div></div>
+      <div class="slide-head"><div><div class="kicker">Команда и роли</div><h2>Команда проекта</h2></div><div class="slide-no">02 / 13</div></div>
       <div class="team-grid">
         <article class="card team-card"><div class="role-icon">↗</div><h3>РУКОВОДИТЕЛЬ ПРОЕКТА</h3><p class="person">ФИО: Зайцева Е.А.</p><ul><li>планирование проекта;</li><li>распределение задач;</li><li>контроль сроков;</li><li>координация команды;</li><li>контроль достижения целей.</li></ul></article>
         <article class="card team-card"><div class="role-icon">⌕</div><h3>АНАЛИТИК</h3><p class="person">ФИО: Толмачева Ю.С.</p><ul><li>определение потребностей пользователей;</li><li>формирование требований;</li><li>определение функций приложения;</li><li>проектирование структуры приложения.</li></ul></article>
@@ -643,7 +635,7 @@
     </section>
 
     <section class="slide problem-slide" aria-label="Слайд 3. Проблема и обоснование">
-      <div class="slide-head"><div><div class="kicker">Контекст проекта</div><h2>Проблема и обоснование</h2></div><div class="slide-no">03 / 11</div></div>
+      <div class="slide-head"><div><div class="kicker">Контекст проекта</div><h2>Проблема и обоснование</h2></div><div class="slide-no">03 / 13</div></div>
       <div class="problem-layout">
         <div class="problem-main">
           <article class="card flow-card problem"><div class="flow-label">Проблема</div><h3>Задания разбросаны</h3><p>Студенты получают задания по разным дисциплинам и хранят информацию в чатах, заметках, электронном дневнике, фотографиях и других местах.</p></article>
@@ -654,27 +646,23 @@
           <article class="card mvp-strip"><div class="panel-title">Почему проблему важно решить</div><p>Один понятный список связывает учебные задания, сроки и статус выполнения в одном месте.</p></article>
         </div>
       </div>
-      <div class="footnote"><span>Проблема подтверждается повседневным способом хранения заданий</span><span>СтудПлан</span></div>
+      <div class="footnote"><span>Цель: собрать задания и сроки в одном месте</span><span>СтудПлан</span></div>
     </section>
 
-    <section class="slide" aria-label="Слайд 4. Идея проекта и MVP">
-      <div class="slide-head"><div><div class="kicker">Решение и результат</div><h2>Идея проекта и MVP</h2></div><div class="slide-no">04 / 11</div></div>
-      <div class="solution-layout">
-        <div class="idea-flow">
-          <article class="flow-card solution"><div class="flow-label">Идея</div><h3>Один понятный план</h3><p>Простой веб-планировщик объединяет учебные задания и сроки выполнения в одном месте.</p></article>
-          <div class="flow-arrow">→</div>
-          <article class="flow-card result"><div class="flow-label">MVP</div><h3>Работающий MVP</h3><p>Студент видит дедлайны, управляет заданиями и отмечает выполненные работы.</p></article>
+    <section class="slide" aria-label="Слайд 4. Возможности приложения">
+      <div class="slide-head"><div><div class="kicker">Работающий MVP</div><h2>Одно задание для нескольких групп</h2></div><div class="slide-no">04 / 13</div></div>
+      <div class="defense-layout">
+        <div class="defense-grid">
+          <article class="card defense-card"><div class="defense-label">Преподаватель</div><h3>Публикует задания</h3><ul><li>Создаёт группы и передаёт студентам коды приглашения.</li><li>Публикует одно задание для одной или нескольких групп.</li><li>Редактирует и удаляет свои задания, видит сводку. Сочетает фильтры по дисциплине и группе.</li></ul></article>
+          <article class="card defense-card"><div class="defense-label">Студент</div><h3>Ведёт свой список</h3><ul><li>Регистрируется и вступает в одну группу по коду.</li><li>Видит задания своей группы и сочетает фильтры по дисциплине и статусу.</li><li>Отмечает выполнение только для себя.</li></ul></article>
         </div>
-        <div class="solution-bottom">
-          <article class="card feature-panel"><div class="panel-title">Основные возможности MVP</div><div class="feature-list"><div class="feature"><i>＋</i>добавить задание</div><div class="feature"><i>✎</i>изменить задание</div><div class="feature"><i>×</i>удалить задание</div><div class="feature"><i>✓</i>отметить выполнение</div><div class="feature"><i>≡</i>отфильтровать задания</div><div class="feature"><i>↕</i>сортировать по дедлайну</div></div><div class="result-strip">Дополнительно: список ближайших дедлайнов</div></article>
-          <article class="card why-panel"><div class="panel-title">Почему проект актуален</div><div class="why-list"><div class="why-item">решает понятную повседневную проблему студентов</div><div class="why-item">не требует финансовых затрат</div><div class="why-item">может быть реализован небольшой командой</div><div class="why-item">MVP создаётся в ограниченные сроки</div><div class="why-item">даёт практический результат</div></div><div class="mvp-strip">Некоммерческий проект · бюджет 0 ₽ · бесплатные инструменты</div></article>
-        </div>
+        <div class="result-strip defense-note">Обе роли: сортировка по сроку, ближайшие дедлайны, русский и английский интерфейсы, светлая, тёмная и системная темы.</div>
       </div>
-      <div class="footnote"><span>Шесть функций MVP · ближайшие дедлайны · работающий результат</span><span>СтудПлан</span></div>
+      <div class="footnote"><span>Некоммерческий учебный проект · бюджет 0 ₽</span><span>СтудПлан</span></div>
     </section>
 
     <section class="slide table-slide" aria-label="Слайд 5. Таблица заинтересованных сторон">
-      <div class="slide-head"><div><div class="kicker">Интересы и ограничения</div><h2>Таблица заинтересованных сторон</h2></div><div class="slide-no">05 / 11</div></div>
+      <div class="slide-head"><div><div class="kicker">Интересы и ограничения</div><h2>Таблица заинтересованных сторон</h2></div><div class="slide-no">05 / 13</div></div>
       <div class="stake-wrap">
         <div class="card stake-table">
           <table>
@@ -695,7 +683,7 @@
     </section>
 
     <section class="slide" aria-label="Слайд 6. Компромиссы проекта">
-      <div class="slide-head"><div><div class="kicker">Интересы и ограничения</div><h2>Компромиссы проекта</h2></div><div class="slide-no">06 / 11</div></div>
+      <div class="slide-head"><div><div class="kicker">Интересы и ограничения</div><h2>Компромиссы проекта</h2></div><div class="slide-no">06 / 13</div></div>
       <div class="compromise-layout">
         <article class="card"><div class="side-title">Ключевые стороны</div><div class="key-list"><span>студенты</span><span>руководитель</span><span>разработчик</span></div><div class="mvp-strip">Приоритет: рабочий MVP к ближайшим дедлайнам без дополнительных затрат.</div></article>
         <article class="card"><div class="side-title">Основные противоречия и компромиссы</div>
@@ -708,7 +696,7 @@
     </section>
 
     <section class="slide smart-three" aria-label="Слайд 7. SMART-цели 1–3">
-      <div class="slide-head"><div><div class="kicker">Измеримые результаты</div><h2>SMART-цели 1–3</h2></div><div class="slide-no">07 / 11</div></div>
+      <div class="slide-head"><div><div class="kicker">Измеримые результаты</div><h2>SMART-цели 1–3</h2></div><div class="slide-no">07 / 13</div></div>
       <div class="smart-grid">
         <article class="smart-card"><div class="smart-label"><span class="smart-number">1</span><div><h3>Требования</h3><small>до 20.11.2026<br>≥5 функций</small></div></div><p class="goal-text">До 20 ноября 2026 года определить требования к планировщику учебных заданий и сформировать согласованный командой перечень не менее 5 основных функций MVP.</p><div class="smart-tags"><div class="smart-tag"><b>S</b>набор функций планировщика</div><div class="smart-tag"><b>M</b>перечень ≥5 функций</div><div class="smart-tag"><b>A</b>анализ силами аналитика и команды</div><div class="smart-tag"><b>R</b>основа проектирования и разработки</div><div class="smart-tag"><b>T</b>до 20.11.2026</div></div></article>
         <article class="smart-card"><div class="smart-label"><span class="smart-number">2</span><div><h3>Прототип</h3><small>до 27.11.2026<br>основные элементы интерфейса</small></div></div><p class="goal-text">До 27 ноября 2026 года подготовить прототип интерфейса «СтудПлана», включающий главный экран со списком заданий, форму добавления и редактирования задания, фильтры и отображение дедлайнов.</p><div class="smart-tags"><div class="smart-tag"><b>S</b>прототип основных экранов</div><div class="smart-tag"><b>M</b>список, форма, фильтры, дедлайны</div><div class="smart-tag"><b>A</b>бесплатные средства; срок выполним</div><div class="smart-tag"><b>R</b>основа разработки MVP</div><div class="smart-tag"><b>T</b>до 27.11.2026</div></div></article>
@@ -718,7 +706,7 @@
     </section>
 
     <section class="slide smart-two" aria-label="Слайд 8. SMART-цели 4–5">
-      <div class="slide-head"><div><div class="kicker">Измеримые результаты</div><h2>SMART-цели 4–5</h2></div><div class="slide-no">08 / 11</div></div>
+      <div class="slide-head"><div><div class="kicker">Измеримые результаты</div><h2>SMART-цели 4–5</h2></div><div class="slide-no">08 / 13</div></div>
       <div class="smart-grid">
         <article class="smart-card"><div class="smart-label"><span class="smart-number">4</span><div><h3>Тестирование</h3><small>до 11.12.2026<br>≥10 тестов<br>0 критических ошибок</small></div></div><p class="goal-text">До 11 декабря 2026 года проверить все основные функции MVP, провести не менее 10 функциональных тестов и устранить все обнаруженные критические ошибки.</p><div class="smart-tags"><div class="smart-tag"><b>S</b>проверка функций и исправления</div><div class="smart-tag"><b>M</b>≥10 тестов; 0 известных критических ошибок</div><div class="smart-tag"><b>A</b>небольшой MVP проверяет команда</div><div class="smart-tag"><b>R</b>работоспособная демонстрация</div><div class="smart-tag"><b>T</b>до 11.12.2026</div></div></article>
         <article class="smart-card"><div class="smart-label"><span class="smart-number">5</span><div><h3>Готовый проект</h3><small>14.12.2026<br>3 результата<br>бюджет 0 ₽</small></div></div><p class="goal-text">К 14 декабря 2026 года подготовить готовый к демонстрации проект «СтудПлан», включающий работающий MVP, результаты тестирования и презентацию проекта, при бюджете 0 рублей и использовании только бесплатных инструментов.</p><div class="smart-tags"><div class="smart-tag"><b>S</b>полный комплект результатов</div><div class="smart-tag"><b>M</b>MVP + тесты + презентация; 0 ₽</div><div class="smart-tag"><b>A</b>простой MVP; бесплатные средства</div><div class="smart-tag"><b>R</b>готовность к аттестации</div><div class="smart-tag"><b>T</b>14.12.2026</div></div></article>
@@ -727,12 +715,12 @@
     </section>
 
     <section class="slide wbs-slide" aria-label="Слайд 9. Задачи и иерархическая структура работ">
-      <div class="slide-head"><div><div class="kicker">Объём проекта</div><h2>Задачи проекта и ИСР</h2></div><div class="slide-no">09 / 11</div></div>
+      <div class="slide-head"><div><div class="kicker">Объём проекта</div><h2>Задачи проекта и ИСР</h2></div><div class="slide-no">09 / 13</div></div>
       <div class="wbs-root">СТУДПЛАН</div>
       <div class="wbs-branches">
         <div class="wbs-branch"><div class="wbs-heading">1. АНАЛИЗ</div><div class="wbs-items"><div class="wbs-item"><b>1.1</b> Определение проблемы</div><div class="wbs-item"><b>1.2</b> Анализ потребностей пользователей</div><div class="wbs-item"><b>1.3</b> Формирование требований</div><div class="wbs-item"><b>1.4</b> Определение функций MVP</div></div></div>
         <div class="wbs-branch"><div class="wbs-heading">2. ПРОЕКТИРОВАНИЕ</div><div class="wbs-items"><div class="wbs-item"><b>2.1</b> Проектирование интерфейса</div><div class="wbs-item"><b>2.2</b> Определение структуры данных</div><div class="wbs-item"><b>2.3</b> Подготовка прототипа интерфейса</div></div></div>
-        <div class="wbs-branch"><div class="wbs-heading">3. РАЗРАБОТКА</div><div class="wbs-items"><div class="wbs-item"><b>3.1</b> Добавление задания</div><div class="wbs-item"><b>3.2</b> Редактирование</div><div class="wbs-item"><b>3.3</b> Удаление</div><div class="wbs-item"><b>3.4</b> Отметка выполнения</div><div class="wbs-item"><b>3.5</b> Фильтрация</div><div class="wbs-item"><b>3.6</b> Сортировка</div><div class="wbs-item"><b>3.7</b> Сохранение данных</div></div></div>
+        <div class="wbs-branch"><div class="wbs-heading">3. РАЗРАБОТКА</div><div class="wbs-items"><div class="wbs-item"><b>3.1</b> Вход и роли</div><div class="wbs-item"><b>3.2</b> Группы и приглашения</div><div class="wbs-item"><b>3.3</b> Публикация заданий</div><div class="wbs-item"><b>3.4</b> Отметки и сводка</div><div class="wbs-item"><b>3.5</b> Фильтры и сортировка</div><div class="wbs-item"><b>3.6</b> Языки и темы</div><div class="wbs-item"><b>3.7</b> Сервер и база данных</div></div></div>
         <div class="wbs-branch"><div class="wbs-heading">4. ТЕСТИРОВАНИЕ</div><div class="wbs-items"><div class="wbs-item"><b>4.1</b> Подготовка тестов</div><div class="wbs-item"><b>4.2</b> Проверка основных функций</div><div class="wbs-item"><b>4.3</b> Фиксация ошибок</div><div class="wbs-item"><b>4.4</b> Исправление критических ошибок</div><div class="wbs-item"><b>4.5</b> Повторная проверка</div></div></div>
         <div class="wbs-branch"><div class="wbs-heading">5. ЗАВЕРШЕНИЕ</div><div class="wbs-items"><div class="wbs-item"><b>5.1</b> Финальная проверка MVP</div><div class="wbs-item"><b>5.2</b> Подготовка результатов тестирования</div><div class="wbs-item"><b>5.3</b> Подготовка презентации</div><div class="wbs-item"><b>5.4</b> Подготовка проекта к демонстрации</div></div></div>
       </div>
@@ -740,7 +728,7 @@
     </section>
 
     <section class="slide gantt-slide" aria-label="Слайд 10. Диаграмма Ганта">
-      <div class="slide-head"><div><div class="kicker">Календарный план</div><h2>Диаграмма Ганта</h2></div><div class="slide-no">10 / 11</div></div>
+      <div class="slide-head"><div><div class="kicker">Календарный план</div><h2>Диаграмма Ганта</h2></div><div class="slide-no">10 / 13</div></div>
       <div class="gantt-wrap">
         <div class="gantt-legend"><span class="legend-item"><i></i> работа</span><span class="legend-item"><i class="milestone"></i> контрольная точка</span></div>
         <div class="gantt">
@@ -753,14 +741,14 @@
           <div class="gantt-label">Подготовка презентации<small>9–13 декабря</small></div><div class="gantt-cell"></div><div class="gantt-cell"></div><div class="gantt-cell"></div><div class="gantt-cell"></div><div class="gantt-cell"><span class="bar light" style="left:28.571429%; width:71.428571%"></span></div><div class="gantt-cell"></div>
           <div class="gantt-label">Готовность / аттестация<small>14 декабря</small></div><div class="gantt-cell"></div><div class="gantt-cell"></div><div class="gantt-cell"></div><div class="gantt-cell"></div><div class="gantt-cell"></div><div class="gantt-cell"><span class="milestone" style="left:50%; background:var(--blue)"></span></div>
         </div>
-        <div class="gantt-dates"><span></span><span><strong>20.11</strong>требования сформированы</span><span><strong>27.11</strong>прототип интерфейса</span><span><strong>06.12</strong>MVP готов</span><span><strong>11.12</strong>тестирование завершено</span><span><strong>13.12</strong>презентация готова</span><span><strong>14.12</strong>проект готов к сдаче</span></div>
-        <p class="gantt-note">Этапы частично параллельны: проектирование начинается во время анализа, тестирование — до полного завершения разработки, презентация — после результатов тестирования.</p>
+        <div class="gantt-dates"><span></span><span><strong>20.11</strong>требования</span><span><strong>27.11</strong>прототип интерфейса</span><span><strong>06.12</strong>готовность MVP</span><span><strong>11.12</strong>завершение тестов</span><span><strong>13.12</strong>готовность презентации</span><span><strong>14.12</strong>готовность к сдаче</span></div>
+        <p class="gantt-note">По плану тестирование начинается до конца разработки, а подготовка презентации идёт параллельно с проверками и исправлениями.</p>
       </div>
-      <div class="footnote"><span>Общий период: 9 ноября — 14 декабря 2026 года</span><span>СтудПлан</span></div>
+      <div class="footnote"><span>Плановые сроки: 9 ноября — 14 декабря 2026 года</span><span>СтудПлан</span></div>
     </section>
 
     <section class="slide network-slide" aria-label="Слайд 11. Сетевой график">
-      <div class="slide-head"><div><div class="kicker">Зависимости работ</div><h2>Сетевой график проекта</h2></div><div class="slide-no">11 / 11</div></div>
+      <div class="slide-head"><div><div class="kicker">Зависимости работ</div><h2>Сетевой график проекта</h2></div><div class="slide-no">11 / 13</div></div>
       <div class="network-wrap">
         <div class="network-board">
           <svg viewBox="0 0 1760 610" role="img" aria-labelledby="network-title network-description">
@@ -803,10 +791,36 @@
       </div>
       <div class="footnote"><span>Схема зависимостей работ · не календарная диаграмма</span><span>СтудПлан</span></div>
     </section>
+
+    <section class="slide" aria-label="Слайд 12. Реализация и проверки">
+      <div class="slide-head"><div><div class="kicker">Что получилось</div><h2>Две роли и общая база заданий</h2></div><div class="slide-no">12 / 13</div></div>
+      <div class="defense-layout">
+        <div class="defense-grid">
+          <article class="card defense-card"><div class="defense-label">Как устроено</div><h3>Next.js → NestJS → PostgreSQL</h3><ul><li><strong>Next.js</strong> показывает кабинеты и передаёт запросы серверу.</li><li><strong>NestJS</strong> проверяет роль и права доступа.</li><li><strong>Prisma</strong> связывает сервер с PostgreSQL: там хранятся аккаунты, группы, задания и отметки.</li></ul></article>
+          <article class="card defense-card"><div class="defense-label">Что проверено</div><h3>Две роли в Chrome</h3><ul><li>Одно задание опубликовано для двух групп.</li><li>Студент вступил по коду и увидел только дисциплины своей группы.</li><li>Фильтры сочетаются, а отметка о выполнении сохраняется после обновления.</li></ul></article>
+        </div>
+        <div class="result-strip defense-note">Локальная демоверсия. <a class="project-link" href="https://github.com/yushengcheng505/stud_plan">Репозиторий проекта</a> · Скриншоты — в документе «Подтверждение реализации».</div>
+      </div>
+      <div class="footnote"><span>Сборка и миграции проверены на отдельной базе PostgreSQL</span><span>СтудПлан</span></div>
+    </section>
+
+    <section class="slide" aria-label="Слайд 13. Сценарий демонстрации">
+      <div class="slide-head"><div><div class="kicker">Живая демонстрация · 2–3 минуты</div><h2>От публикации до отметки о выполнении</h2></div><div class="slide-no">13 / 13</div></div>
+      <div class="defense-layout">
+        <ol class="defense-grid demo-steps" role="list">
+          <li class="card defense-card"><div class="defense-label">01 · Преподаватель</div><h3>Публикует задание</h3><p>Создаёт «Лабораторную № 4» по информатике для групп ИС-21 и ИС-22.</p></li>
+          <li class="card defense-card"><div class="defense-label">02 · Студент</div><h3>Вступает по коду</h3><p>Входит во втором окне и присоединяется к ИС-21. Видит задания только своей группы.</p></li>
+          <li class="card defense-card"><div class="defense-label">03 · Студент</div><h3>Находит и выполняет</h3><p>Выбирает «Информатика», нажимает «Выполнить» и открывает вкладку «Выполненные».</p></li>
+          <li class="card defense-card"><div class="defense-label">04 · Преподаватель</div><h3>Проверяет прогресс</h3><p>Обновляет страницу, выбирает дисциплину и ИС-21. Счётчик вырос с «0 из 1» до «1 из 1».</p></li>
+        </ol>
+        <div class="result-strip defense-note">Задание остаётся одним. Выполнение учитывается отдельно для каждой группы; это не оценки.</div>
+      </div>
+      <div class="footnote"><span>Один сквозной сценарий для обеих ролей</span><span>СтудПлан</span></div>
+    </section>
   </main>
   <nav class="controls" aria-label="Навигация по презентации">
     <button class="nav-btn" id="prev" aria-label="Предыдущий слайд">‹</button>
-    <span class="counter"><span id="current">1</span> / <span id="total">11</span></span>
+    <span class="counter"><span id="current">1</span> / <span id="total">13</span></span>
     <button class="nav-btn" id="next" aria-label="Следующий слайд">›</button>
     <button class="fullscreen-btn" id="fullscreen">Полный экран</button>
   </nav>
